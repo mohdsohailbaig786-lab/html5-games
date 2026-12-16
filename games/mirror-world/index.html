@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="hyv-type" content="tool">
+<meta name="hyv-layout" content="document">
+<meta name="hyv-look" content="own">
+<title>MIRROR WORLD portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Concept: a split portal. Left is our calm blue world; right is the red mirror world where water climbs to the top. One fixed portal links them. */
+:root {
+  --bg: #0b0912; --surface: #15121f; --ink: #f4eee8; --muted: #a79fb0; --line: #2b2538;
+  --you: #7fd8ff; --mirror: #ff4d5e; --water: #2fd2c4;
+  --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html { font-size: clamp(16px, calc(15px + .2vw), 18px); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-text); line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { width: min(100% - 32px, 760px); margin-inline: auto; padding: 24px 0 40px; }
+.eyebrow {
+  margin: 0 0 10px; font: 600 .75rem/1 var(--font-display);
+  letter-spacing: .14em; text-transform: uppercase; color: var(--mirror);
+}
+h1 {
+  margin: 0 0 12px; font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(1.9rem, 1.3rem + 2.6vw, 2.75rem); line-height: 1.05;
+  letter-spacing: -.01em; text-wrap: balance;
+}
+.lead { margin: 0 0 20px; color: var(--muted); max-width: 60ch; text-wrap: pretty; }
+.portal {
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+  background: var(--surface);
+}
+canvas {
+  display: block; width: 100%; height: auto; aspect-ratio: 4 / 3;
+  touch-action: manipulation; background: #05040a;
+}
+@media (min-width: 640px) { canvas { aspect-ratio: 16 / 9; } }
+.bar {
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px 0; font: 600 .875rem/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+#hudYou { color: var(--you); }
+#hudMirror { color: var(--water); }
+.msg { margin: 0; padding: 8px 14px 14px; min-height: 2.6em; font-size: 1rem; }
+.controls {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-top: 16px;
+}
+button {
+  min-height: 48px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: 600 1rem/1 var(--font-display); cursor: pointer;
+}
+button.primary { background: var(--mirror); border-color: var(--mirror); color: #1a0508; }
+button.ghost { background: transparent; }
+button.hold { touch-action: none; user-select: none; -webkit-user-select: none; }
+button:focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
+.reset { grid-column: 1 / -1; }
+.foot { margin: 18px 0 0; color: var(--muted); font-size: .875rem; text-wrap: pretty; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="eyebrow">Ek chhota portal khel · version 3</p>
+    <h1>MIRROR WORLD portal</h1>
+    <p class="lead">Neeli duniya mein tum ho, laal duniya mein paani upar chadhta hai. Beech ka ek portal dono duniyaon ko jodta hai, aur tumhara duplicate aadha second baad tumhari chaal copy karta hai.</p>
+  </header>
+
+  <section class="portal" aria-label="Mirror World portal">
+    <canvas id="scene" role="img" aria-label="Neeli duniya mein tum. Beech mein portal hai. Laal duniya mein paani upar chadhta hai aur tumhara duplicate tumhari chaal copy karta hai."></canvas>
+    <div class="bar">
+      <span id="hudYou">Tum: neeli duniya</span>
+      <span id="hudMirror">Mirror Shard: abhi bacha hai</span>
+    </div>
+    <p id="msg" class="msg" aria-live="polite">Chalo aur portal tak jao. Mirror Shard laal duniya mein hai.</p>
+  </section>
+
+  <section class="controls">
+    <button id="left" class="hold" type="button">← Baayen</button>
+    <button id="jump" class="primary" type="button">Kood (jump)</button>
+    <button id="right" class="hold" type="button">Daayen →</button>
+    <button id="reset" class="ghost reset" type="button">Naya match (reset)</button>
+  </section>
+
+  <p class="foot">Keyboard: ← → ya A D se chalo, Space ya ↑ se kood. Portal se guzarne par duniya badalti hai, aur wapas jaane ke liye thodi der lagti hai. Duplicate sirf copy karta hai; abhi koi ladai ya nuksan nahi hai. Mirror Shard ek hi baar milta hai. Naya match par shards aur tezi dono shuru se shuru hote hain.</p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('scene');
+  const ctx = cv.getContext('2d');
+  const hudYou = document.getElementById('hudYou');
+  const hudMir = document.getElementById('hudMirror');
+  const msg = document.getElementById('msg');
+  const btnJump = document.getElementById('jump');
+  const btnLeft = document.getElementById('left');
+  const btnRight = document.getElementById('right');
+  const btnReset = document.getElementById('reset');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const FONT = '"Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif';
+
+  // Positions are shares of the canvas: x of width, y of height.
+  const GROUND = 0.8;                  // the feet line, the same in both worlds
+  const SEAM = 0.5;                    // the one fixed portal link
+  const ZONE = 0.03;                   // how close to the portal counts as entering it
+  const EXIT = 0.15;                   // latch: walk this far from the portal to re-arm it
+  const SPAWN_OFF = 0.1;               // arrival: this far past the portal, on the far side
+  const COOLDOWN = 2.0;                // seconds before the portal can fire again
+  const LOCK = 0.3;                    // seconds of frozen input and flash after a transfer
+  const DELAY = 0.5;                   // the duplicate repeats you this many seconds later
+  const WALK = 0.32;                   // walk speed, share of width per second
+  const BOOST = 1.2, BOOST_TIME = 30;  // Mirror Shard: +20% for 30 s, normal (blue) world only
+  const SHARD_X = 0.9, SHARD_ID = 'shard-1'; // the one Mirror Shard, on the red side; taken once, id kept
+  const START_X = 0.2;                 // the safe start point
+  const SAVE_KEY = 'mirror-world-v3';  // the one saved slot; Naya match clears it
+  const G_BLUE = 4, G_RED = 2;         // red world: lighter gravity, still pulls down (no inversion)
+  const JUMP_BLUE = 1.5;
+  const JUMP_RED = JUMP_BLUE * Math.sqrt(G_RED / G_BLUE); // same jump height, longer float
+  const CYAN = '#7fd8ff', RED = '#ff4d5e', TEAL = '#2fd2c4';
+
+  let W = 1, H = 1, dpr = 1, small = false, t = 0, S = null, lastHud = '';
+  let keyL = false, keyR = false, ptrL = false, ptrR = false;
+  let lastSaved = null;                // text of the last save we wrote or loaded; null means no save
+  let last = performance.now();
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const sideOf = x => (x < SEAM ? 'blue' : 'red');
+
+  function fresh() {
+    return {
+      x: START_X, facing: 1,
+      py: 0, pv: 0,                 // jump height and up-speed (share of height)
+      cool: 0, lock: 0, flash: 0,   // portal cooldown, transfer lock, white flash
+      armed: true,                  // exit latch: must walk away before the portal fires again
+      safe: START_X,                // last safe spot you stood on
+      got: [],                      // Mirror Shard ids taken (kept; a taken shard never comes back)
+      boost: 0,                     // seconds of boost left (counts down in the blue world only)
+      saveT: 0,                     // timer for the autosave check
+      hist: [],                     // recent positions, used only for the delayed copy
+      drops: []                     // water droplets climbing the red side
+    };
+  }
+
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    W = Math.max(1, r.width);
+    H = Math.max(1, r.height);
+    small = W < 640;
+    dpr = Math.min(window.devicePixelRatio || 1, small ? 1 : 1.5); // pixel ratio capped
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function say(s) { msg.textContent = s; }
+
+  // Stored state: position, world, boost and taken shards, as one small JSON object.
+  // Storage can be blocked (for example in a sandboxed page), so every call is guarded
+  // and the game keeps working without it.
+  function storeGet() { try { return window.localStorage.getItem(SAVE_KEY); } catch (e) { return null; } }
+  function storeSet(v) { try { window.localStorage.setItem(SAVE_KEY, v); return true; } catch (e) { return false; } }
+  function storeClear() { try { window.localStorage.removeItem(SAVE_KEY); } catch (e) { /* nothing to clear */ } }
+
+  function saveNow() {
+    if (!S) return;
+    const boost = Math.round(S.boost * 100) / 100;
+    const raw = JSON.stringify({ v: 3, x: S.x, world: sideOf(S.x), boost: boost, got: S.got });
+    // A fresh start (start point, nothing taken) is not written, so Naya match leaves nothing behind.
+    const blank = Math.abs(S.x - START_X) < 1e-9 && sideOf(S.x) === 'blue' && S.got.length === 0 && boost === 0;
+    if (raw === lastSaved || (blank && lastSaved === null)) return;
+    if (storeSet(raw)) lastSaved = raw;
+  }
+
+  // Load the stored state. Anything broken falls back to the safe start point:
+  // blue world, nothing taken. Returns the text it loaded, or null when there was none.
+  function loadProgress() {
+    S = fresh();
+    const raw = storeGet();
+    if (raw === null) return null;
+    let d = null;
+    try { d = JSON.parse(raw); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object' || d.v !== 3) {
+      storeClear();
+      say('Purana match theek nahi tha, safe start par.');
+      return null;
+    }
+    const world = d.world === 'red' || d.world === 'blue' ? d.world : null;
+    const posOk = world !== null && typeof d.x === 'number' && isFinite(d.x) &&
+                  d.x >= 0.04 && d.x <= 0.96 && sideOf(d.x) === world;
+    S.x = posOk ? d.x : START_X;
+    S.armed = Math.abs(S.x - SEAM) > EXIT;        // near the portal: walk away before it fires again
+    S.safe = Math.abs(S.x - SEAM) > 2 * ZONE ? S.x : START_X;
+    S.got = Array.isArray(d.got) && d.got.includes(SHARD_ID) ? [SHARD_ID] : [];
+    const b = typeof d.boost === 'number' && isFinite(d.boost) ? d.boost : 0;
+    S.boost = S.got.length ? clamp(b, 0, BOOST_TIME) : 0;
+    if (!posOk) say('Pichhla match theek nahi tha, safe start par.');
+    else if (S.got.length) say('Pichhla Mirror Shard yaad hai. Chalo aur portal tak jao.');
+    else say('Chalo aur portal tak jao. Mirror Shard laal duniya mein hai.');
+    return raw;
+  }
+
+  function hud() {
+    const a = 'Tum: ' + (sideOf(S.x) === 'blue' ? 'neeli duniya' : 'laal duniya') +
+              (S.boost > 0 ? ' · tezi ' + Math.ceil(S.boost) + ' s' : '');
+    const b = 'Mirror Shard: ' + (S.got.length ? 'mil gaya' : 'abhi bacha hai');
+    if (a + b === lastHud) return;
+    lastHud = a + b;
+    hudYou.textContent = a;
+    hudMir.textContent = b;
+  }
+
+  function jump() {
+    if (S.lock > 0 || S.py > 0 || S.pv > 0) return;
+    S.pv = sideOf(S.x) === 'red' ? JUMP_RED : JUMP_BLUE;
+  }
+
+  // Safe ground: on the level, not on the portal, and on the side we are sent to.
+  function isSafe(x, side) {
+    return x >= 0.04 && x <= 0.96 && Math.abs(x - SEAM) > ZONE && sideOf(x) === side;
+  }
+
+  // Portal transfer: lock, spawn outside the portal on the far side, reset velocity.
+  // If no safe spot is found, go back to the last safe point on the side we came from.
+  function tryPortal(from) {
+    const to = from === 'blue' ? 'red' : 'blue';
+    const sgn = to === 'red' ? 1 : -1;
+    const spots = [SEAM + sgn * SPAWN_OFF, SEAM + sgn * (SPAWN_OFF + 0.06)];
+    const spot = spots.find(x => isSafe(x, to));
+    S.cool = COOLDOWN;
+    S.armed = false;
+    S.lock = LOCK;
+    S.flash = 0.3;
+    if (spot === undefined) {
+      S.x = S.safe;
+      say('Dusri taraf safe jagah nahi mili, pichhli jagah par wapas.');
+      return;
+    }
+    S.x = spot;
+    S.pv = 0;
+    S.py = 0;
+    say(to === 'red' ? 'Laal duniya mein. Yahan gravity halki hai.' : 'Neeli duniya mein wapas.');
+  }
+
+  // Where the duplicate is: where you were DELAY seconds ago, mirrored across the seam.
+  // It only reads your past position. Nothing in the game reads the duplicate back.
+  function echo() {
+    const target = t - DELAY;
+    let pick = null;
+    for (const e of S.hist) { if (e.t <= target) pick = e; else break; }
+    if (!pick) return { x: 1 - START_X, h: 0, f: -1 };
+    return { x: 1 - pick.x, h: pick.h, f: -pick.f };
+  }
+
+  function update(dt) {
+    t += dt;
+
+    // Water climbs the red side (fewer droplets on small screens).
+    const cap = small ? 50 : 110;
+    if (Math.random() < (reduce ? 4 : 16) * dt && S.drops.length < cap) {
+      S.drops.push({ x: 0.52 + Math.random() * 0.46, y: 0.99, v: 0.3 + Math.random() * 0.35, r: 1 + Math.random() * 2, s: Math.random() * 6 });
+    }
+    for (const d of S.drops) d.y -= d.v * dt;
+    S.drops = S.drops.filter(d => d.y > 0.1);
+
+    S.cool = Math.max(0, S.cool - dt);
+    S.lock = Math.max(0, S.lock - dt);
+    S.flash = Math.max(0, S.flash - dt);
+    if (!S.armed && Math.abs(S.x - SEAM) > EXIT) S.armed = true;
+
+    // Walking. Input is frozen during the transfer lock.
+    const from = sideOf(S.x);
+    const dir = S.lock > 0 ? 0 : ((keyR || ptrR) ? 1 : 0) - ((keyL || ptrL) ? 1 : 0);
+    if (dir) S.facing = dir;
+    const boosted = from === 'blue' && S.boost > 0;
+    const nx = clamp(S.x + dir * WALK * (boosted ? BOOST : 1) * dt, 0.04, 0.96);
+    const ready = S.armed && S.cool <= 0 && S.lock <= 0;
+    const reached = from === 'blue' ? nx >= SEAM - ZONE : nx <= SEAM + ZONE;
+    if (reached && ready) {
+      tryPortal(from);
+      saveNow();
+    } else {
+      // Not ready: the seam is a wall, so you cannot slip across without the portal.
+      S.x = reached ? (from === 'blue' ? SEAM - ZONE : SEAM + ZONE) : nx;
+    }
+
+    // Last safe point: where you stood on ground, away from the portal.
+    if (S.armed && S.lock <= 0 && Math.abs(S.x - SEAM) > 2 * ZONE) S.safe = S.x;
+
+    // Gravity: lighter in the red world, still pulling down.
+    const g = sideOf(S.x) === 'red' ? G_RED : G_BLUE;
+    if (S.py > 0 || S.pv > 0) {
+      S.pv -= g * dt;
+      S.py += S.pv * dt;
+      if (S.py <= 0) { S.py = 0; S.pv = 0; }
+    }
+
+    // Mirror Shard: taken once, on the red side. Its id is kept, so it never respawns.
+    // The boost is set (not added: no stacking) and counts down only in the blue world.
+    if (!S.got.includes(SHARD_ID) && Math.abs(S.x - SHARD_X) < 0.04 && S.py < 0.1) {
+      S.got.push(SHARD_ID);
+      S.boost = BOOST_TIME;
+      say('Mirror Shard mil gaya! Neeli duniya mein 30 second tez chalo.');
+      saveNow();
+    }
+    if (S.boost > 0 && sideOf(S.x) === 'blue') {
+      S.boost = Math.max(0, S.boost - dt);
+      if (S.boost === 0) say('Tezi khatam. Mirror Shard ka asar gaya.');
+    }
+
+    // Record the path for the duplicate's delayed copy.
+    S.hist.push({ t, x: S.x, h: S.py, f: S.facing });
+    const cut = t - DELAY - 0.5;
+    while (S.hist.length && S.hist[0].t < cut) S.hist.shift();
+
+    // Autosave about once a second; saveNow() writes only when something changed.
+    S.saveT += dt;
+    if (S.saveT >= 1) { S.saveT = 0; saveNow(); }
+
+    hud();
+  }
+
+  function wave(x0, x1, y, amp, freq, speed, color) {
+    const step = small ? 8 : 4;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += step) {
+      const yy = y + Math.sin(x * freq + t * speed) * amp;
+      if (x === x0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  function figure(x, footY, col, facing, flash) {
+    const FH = 0.26 * H, r = 0.042 * H, lw = Math.max(2.5, 0.018 * H);
+    const hip = footY - FH * 0.45, sh = hip - FH * 0.38, hc = sh - r - 0.008 * H;
+    const c = flash ? '#ffffff' : col;
+    ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = lw; ctx.lineCap = 'round';
+    ctx.shadowColor = col; ctx.shadowBlur = small ? 0 : 12;
+    ctx.beginPath(); ctx.arc(x, hc, r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x, sh); ctx.lineTo(x, hip);
+    ctx.moveTo(x, hip); ctx.lineTo(x - FH * 0.12, footY);
+    ctx.moveTo(x, hip); ctx.lineTo(x + FH * 0.12, footY);
+    ctx.moveTo(x, sh + FH * 0.06); ctx.lineTo(x - facing * FH * 0.16, sh + FH * 0.22);
+    const fx = x + facing * FH * 0.16;
+    const fy = sh + FH * 0.22;
+    ctx.moveTo(x, sh + FH * 0.06); ctx.lineTo(fx, fy);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // The one visible portal: a standing ring on the seam, pulsing softly.
+  function drawPortal(half, gy) {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+    const pw = 0.03 * W, ph = 0.36 * H, top = gy - ph;
+    ctx.save();
+    if (!small) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 12 + 8 * pulse; }
+    const g = ctx.createLinearGradient(half - pw, 0, half + pw, 0);
+    g.addColorStop(0, CYAN); g.addColorStop(0.5, 'rgba(255,255,255,0.95)'); g.addColorStop(1, RED);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.1 + 0.12 * pulse).toFixed(2) + ')';
+    ctx.beginPath(); ctx.ellipse(half, top + ph / 2, pw, ph / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = g; ctx.lineWidth = Math.max(2, 0.006 * H);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const half = W / 2, gy = GROUND * H;
+    const fs = Math.min(16, Math.max(12, Math.round(H * 0.045)));
+
+    // Our world (blue): sky, shore, calm water below.
+    let g = ctx.createLinearGradient(0, 0, 0, gy);
+    g.addColorStop(0, '#0a1630'); g.addColorStop(1, '#2d6aa8');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, half, gy);
+    ctx.fillStyle = '#f6e7b8';
+    ctx.beginPath(); ctx.arc(half * 0.62, H * 0.2, H * 0.055, 0, Math.PI * 2); ctx.fill();
+    g = ctx.createLinearGradient(0, gy, 0, H);
+    g.addColorStop(0, '#1d5f9a'); g.addColorStop(1, '#0a2748');
+    ctx.fillStyle = g; ctx.fillRect(0, gy, half, H - gy);
+    wave(0, half, gy + H * 0.06, H * 0.012, 0.09, 1.2, 'rgba(190,230,255,0.28)');
+    wave(0, half, gy + H * 0.12, H * 0.015, 0.07, -0.9, 'rgba(190,230,255,0.16)');
+    ctx.fillStyle = 'rgba(200,230,255,0.6)'; ctx.fillRect(0, gy, half, 2);
+
+    // Mirror world (red): red sky, dark ground, and water that climbs to the top.
+    g = ctx.createLinearGradient(0, 0, 0, gy);
+    g.addColorStop(0, '#4a0010'); g.addColorStop(1, '#ea3446');
+    ctx.fillStyle = g; ctx.fillRect(half, 0, half, gy);
+    ctx.fillStyle = '#3a0712'; ctx.fillRect(half, gy, half, H - gy);
+    ctx.fillStyle = RED; ctx.fillRect(half, gy, half, 2);
+    const band = H * (0.09 + 0.012 * Math.sin(t * 1.3));
+    g = ctx.createLinearGradient(0, 0, 0, band);
+    g.addColorStop(0, '#0b5d62'); g.addColorStop(1, TEAL);
+    ctx.fillStyle = g; ctx.fillRect(half, 0, half, band);
+    wave(half, W, band * 0.55, H * 0.012, 0.1, 1.6, 'rgba(255,255,255,0.22)');
+    wave(half, W, band * 0.85, H * 0.01, 0.12, -1.4, 'rgba(255,255,255,0.18)');
+    // Upflow: droplets sway a little and fade out as they reach the top.
+    ctx.fillStyle = 'rgba(170,250,240,0.8)';
+    for (const d of S.drops) {
+      ctx.globalAlpha = clamp((d.y - 0.1) / 0.35, 0.2, 1);
+      ctx.beginPath();
+      ctx.arc((d.x + Math.sin(t * 3 + d.s) * 0.004) * W, d.y * H, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // The seam line and the one portal.
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(half - 1, 0, 2, H);
+    drawPortal(half, gy);
+
+    // Mirror Shard, until it is taken.
+    const shardY = gy - H * 0.16 + Math.sin(t * 2.5) * H * 0.01;
+    const sr = Math.max(6, H * 0.03);
+    const shardHere = !S.got.includes(SHARD_ID);
+    if (shardHere) {
+      const sx = SHARD_X * W;
+      ctx.save();
+      if (!small) { ctx.shadowColor = TEAL; ctx.shadowBlur = 12; }
+      ctx.fillStyle = '#e8fffb';
+      ctx.beginPath();
+      ctx.moveTo(sx, shardY - sr); ctx.lineTo(sx + sr * 0.7, shardY);
+      ctx.lineTo(sx, shardY + sr); ctx.lineTo(sx - sr * 0.7, shardY);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // Figures: you, and your duplicate copying you with a delay.
+    const dup = echo();
+    const py = gy - S.py * H, dy = gy - dup.h * H;
+    const dupX = dup.x * W, youX = S.x * W;
+    figure(youX, py, CYAN, S.facing, S.flash > 0);
+    figure(dupX, dy, RED, dup.f, false);
+
+    if (S.flash > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (S.flash / 0.3 * 0.35).toFixed(2) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Labels, all at least 12px, kept inside the canvas.
+    ctx.font = '600 ' + fs + 'px ' + FONT;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.textAlign = 'center';
+    const fit = (label, x) => {
+      const hw = ctx.measureText(label).width / 2 + 4;
+      return clamp(x, hw, W - hw);
+    };
+    ctx.fillText('Tum', fit('Tum', youX), py - 0.36 * H);
+    const dl = 'Tumhara duplicate';
+    ctx.fillText(dl, fit(dl, dupX), dy - 0.36 * H);
+    ctx.fillText('Portal', half, gy - 0.36 * H - 8);
+    if (shardHere) ctx.fillText('Mirror Shard', fit('Mirror Shard', SHARD_X * W), shardY - sr - 6);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText('Paani upar chadhta', half + 8, band + fs + 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillText('Tumhari duniya', 8, H - 10);
+    ctx.fillText('Ulti duniya', half + 8, H - 10);
+  }
+
+  // Naya match: a fresh start, and the stored state is cleared.
+  function restart() {
+    storeClear();
+    lastSaved = null;
+    S = fresh();
+    lastHud = '';
+    say('Naya match. Shards aur tezi bhi shuru se.');
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function hold(btn, set) {
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); set(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+      btn.addEventListener(ev, () => set(false));
+    }
+  }
+
+  btnJump.addEventListener('click', jump);
+  btnReset.addEventListener('click', restart);
+  hold(btnLeft, v => { ptrL = v; });
+  hold(btnRight, v => { ptrR = v; });
+  window.addEventListener('keydown', e => {
+    const onPage = e.target === document.body || e.target === cv || e.target.tagName === 'BUTTON';
+    if (!onPage) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') { e.preventDefault(); keyL = true; }
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); keyR = true; }
+    else if ((e.code === 'Space' || e.code === 'ArrowUp') && !e.repeat) { e.preventDefault(); jump(); }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyL = false;
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') keyR = false;
+  });
+  window.addEventListener('blur', () => { keyL = false; keyR = false; ptrL = false; ptrR = false; });
+  window.addEventListener('resize', resize);
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
+  resize();
+  lastSaved = loadProgress();
+  lastHud = '';
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Memory Match</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #111; color: #eee; font-family: Arial, Helvetica, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 10px; user-select: none; }
+  h1 { font-size: 22px; margin: 6px 0; }
+  #info { font-size: 16px; margin-bottom: 8px; display: flex; gap: 16px; justify-content: center; }
+  #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 340px; }
+  .card { aspect-ratio: 1 / 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; cursor: pointer; background: #2c3e50; color: transparent; border: 2px solid #34495e; transition: transform 0.15s; }
+  .card.open { background: #ecf0f1; color: #222; }
+  .card.matched { background: #27ae60; color: #fff; cursor: default; }
+  .card:active { transform: scale(0.96); }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+  button { font-size: 18px; padding: 12px 18px; min-width: 110px; border: none; border-radius: 8px; background: #3a7bd5; color: #fff; cursor: pointer; }
+  button:active { transform: scale(0.97); }
+  a.back { color: #9cc3ff; font-size: 15px; margin-top: 12px; }
+  .hint { font-size: 13px; color: #999; margin-top: 8px; text-align: center; }
+  #msg { font-size: 17px; min-height: 24px; margin-top: 8px; color: #ffd966; }
+</style>
+</head>
+<body>
+<h1>Memory Match</h1>
+<div id="info"><span>Moves: <b id="moves">0</b></span><span>Jode: <b id="pairs">0</b> / 8</span></div>
+<div id="board"></div>
+<div id="msg"></div>
+<div class="row">
+  <button id="resetBtn">Naya Game</button>
+</div>
+<div class="hint">Do cards ek saath khol kar same letter wale jodein. Keyboard: mouse se click karein. Phone par bas tap karein.</div>
+<a class="back" href="../../index.html">Sab games par wapas jaayein</a>
+
+<script>
+(function () {
+  var boardEl = document.getElementById('board');
+  var movesEl = document.getElementById('moves');
+  var pairsEl = document.getElementById('pairs');
+  var msgEl = document.getElementById('msg');
+  var LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+  var cards, first, lock, moves, matched, gen = 0;
+
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  function reset() {
+    var deck = shuffle(LETTERS.concat(LETTERS));
+    cards = deck.map(function (letter, idx) { return { id: idx, letter: letter, open: false, matched: false }; });
+    gen += 1;
+    first = null; lock = false; moves = 0; matched = 0;
+    movesEl.textContent = 0;
+    pairsEl.textContent = 0;
+    msgEl.textContent = '';
+    render();
+  }
+
+  function render() {
+    boardEl.innerHTML = '';
+    cards.forEach(function (c) {
+      var d = document.createElement('div');
+      d.className = 'card' + (c.matched ? ' matched' : c.open ? ' open' : '');
+      d.textContent = c.open || c.matched ? c.letter : '?';
+      d.setAttribute('role', 'button');
+      d.setAttribute('aria-label', 'card ' + (c.id + 1));
+      d.addEventListener('click', function () { flip(c.id); });
+      boardEl.appendChild(d);
+    });
+  }
+
+  function flip(id) {
+    var c = cards[id];
+    if (lock || c.open || c.matched) return;
+    c.open = true;
+    if (first === null) {
+      first = c;
+      render();
+      return;
+    }
+    moves += 1;
+    movesEl.textContent = moves;
+    var second = c;
+    render();
+    if (first.letter === second.letter) {
+      first.matched = true; second.matched = true;
+      matched += 1;
+      pairsEl.textContent = matched;
+      first = null;
+      render();
+      if (matched === LETTERS.length) {
+        msgEl.textContent = 'Shabash! ' + moves + ' moves mein sab jode mil gaye.';
+      }
+    } else {
+      lock = true;
+      var myGen = gen;
+      setTimeout(function () {
+        if (myGen !== gen) return;
+        first.open = false; second.open = false;
+        first = null; lock = false;
+        render();
+      }, 800);
+    }
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', reset);
+  document.addEventListener('keydown', function (e) { if (e.key.toLowerCase() === 'r') reset(); });
+  reset();
+})();
+</script>
+</body>
+</html>

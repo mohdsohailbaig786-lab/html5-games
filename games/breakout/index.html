@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Breakout</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #111; color: #eee; font-family: Arial, Helvetica, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 10px; touch-action: none; user-select: none; }
+  h1 { font-size: 22px; margin: 6px 0; }
+  #info { font-size: 16px; margin-bottom: 6px; display: flex; gap: 16px; justify-content: center; }
+  canvas { background: #1a1a2e; border: 2px solid #444; border-radius: 6px; max-width: 100%; }
+  .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+  button { font-size: 18px; padding: 12px 18px; min-width: 110px; border: none; border-radius: 8px; background: #3a7bd5; color: #fff; cursor: pointer; }
+  button:active { transform: scale(0.97); }
+  a.back { color: #9cc3ff; font-size: 15px; margin-top: 12px; }
+  .hint { font-size: 13px; color: #999; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Breakout</h1>
+<div id="info"><span>Score: <b id="score">0</b></span><span>Jaan: <b id="lives">3</b></span></div>
+<canvas id="game" width="320" height="420"></canvas>
+<div class="row">
+  <button id="pauseBtn">Pause</button>
+  <button id="resetBtn">Naya Game</button>
+</div>
+<div class="hint">Keyboard: left/right arrow ya A/D, Space = pause, R = reset. Phone: apni ungli se bottom bar ko idhar-udhar khiskayein.</div>
+<a class="back" href="../../index.html">Sab games par wapas jaayein</a>
+
+<script>
+(function () {
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+  var scoreEl = document.getElementById('score');
+  var livesEl = document.getElementById('lives');
+
+  var PADDLE_W = 70, PADDLE_H = 12, BALL_R = 6;
+  var COLS = 8, ROWS = 5, BRICK_W = 36, BRICK_H = 16, BRICK_GAP = 4, BRICK_TOP = 50;
+  var COLORS = ['#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#3498db'];
+
+  var paddle, ball, bricks, score, lives, state, paused, leftDown, rightDown, lastTime;
+
+  function brickOffsetX() { return (W - (COLS * (BRICK_W + BRICK_GAP) - BRICK_GAP)) / 2; }
+
+  function buildBricks() {
+    bricks = [];
+    var ox = brickOffsetX();
+    for (var r = 0; r < ROWS; r++) {
+      for (var c = 0; c < COLS; c++) {
+        bricks.push({ x: ox + c * (BRICK_W + BRICK_GAP), y: BRICK_TOP + r * (BRICK_H + BRICK_GAP), alive: true, color: COLORS[r] });
+      }
+    }
+  }
+
+  function resetBall() {
+    ball = { x: paddle.x + PADDLE_W / 2, y: H - 60, dx: 2.6 * (Math.random() < 0.5 ? -1 : 1), dy: -3.2 };
+    state = 'ready';
+  }
+
+  function reset() {
+    paddle = { x: (W - PADDLE_W) / 2, y: H - 36 };
+    score = 0; lives = 3; paused = false; leftDown = false; rightDown = false;
+    buildBricks();
+    resetBall();
+    scoreEl.textContent = score;
+    livesEl.textContent = lives;
+    draw();
+  }
+
+  function launch() {
+    if (state === 'ready') state = 'playing';
+    else if (state === 'over' || state === 'won') reset();
+  }
+
+  function update(dt) {
+    if (paused || state !== 'playing') return;
+    var speed = 1;
+    if (leftDown) paddle.x -= 6 * speed * dt;
+    if (rightDown) paddle.x += 6 * speed * dt;
+    paddle.x = Math.max(0, Math.min(W - PADDLE_W, paddle.x));
+
+    if (state === 'ready') { ball.x = paddle.x + PADDLE_W / 2; return; }
+    ball.x += ball.dx * dt;
+    ball.y += ball.dy * dt;
+
+    if (ball.x - BALL_R < 0) { ball.x = BALL_R; ball.dx = Math.abs(ball.dx); }
+    if (ball.x + BALL_R > W) { ball.x = W - BALL_R; ball.dx = -Math.abs(ball.dx); }
+    if (ball.y - BALL_R < 0) { ball.y = BALL_R; ball.dy = Math.abs(ball.dy); }
+
+    // paddle
+    if (ball.dy > 0 && ball.y + BALL_R >= paddle.y && ball.y + BALL_R <= paddle.y + PADDLE_H + 6 &&
+        ball.x >= paddle.x - BALL_R && ball.x <= paddle.x + PADDLE_W + BALL_R) {
+      var hit = (ball.x - (paddle.x + PADDLE_W / 2)) / (PADDLE_W / 2);
+      ball.dx = hit * 4;
+      ball.dy = -Math.abs(ball.dy);
+      ball.y = paddle.y - BALL_R;
+    }
+
+    // bricks
+    for (var i = 0; i < bricks.length; i++) {
+      var b = bricks[i];
+      if (!b.alive) continue;
+      if (ball.x + BALL_R > b.x && ball.x - BALL_R < b.x + BRICK_W &&
+          ball.y + BALL_R > b.y && ball.y - BALL_R < b.y + BRICK_H) {
+        b.alive = false;
+        score += 10;
+        scoreEl.textContent = score;
+        // decide bounce side
+        var overlapLeft = (ball.x + BALL_R) - b.x;
+        var overlapRight = (b.x + BRICK_W) - (ball.x - BALL_R);
+        var overlapTop = (ball.y + BALL_R) - b.y;
+        var overlapBottom = (b.y + BRICK_H) - (ball.y - BALL_R);
+        var minX = Math.min(overlapLeft, overlapRight), minY = Math.min(overlapTop, overlapBottom);
+        if (minX < minY) ball.dx = -ball.dx; else ball.dy = -ball.dy;
+        break;
+      }
+    }
+
+    if (bricks.every(function (b) { return !b.alive; })) { state = 'won'; return; }
+
+    // missed the ball
+    if (ball.y - BALL_R > H) {
+      lives -= 1;
+      livesEl.textContent = lives;
+      if (lives <= 0) { state = 'over'; }
+      else resetBall();
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, W, H);
+    bricks.forEach(function (b) {
+      if (!b.alive) return;
+      ctx.fillStyle = b.color;
+      ctx.fillRect(b.x, b.y, BRICK_W, BRICK_H);
+    });
+    ctx.fillStyle = '#ddd';
+    ctx.fillRect(paddle.x, paddle.y, PADDLE_W, PADDLE_H);
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+
+    var msg = null;
+    if (state === 'ready') msg = 'Tap karein ya Space dabayein shuru karne ke liye';
+    if (state === 'over') msg = 'Khel khatam! Dobara ke liye tap karein';
+    if (state === 'won') msg = 'Shabash! Sab bricks tod diye. Dobara ke liye tap karein';
+    if (paused) msg = 'Pause (Space dabayein)';
+    if (msg) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, H / 2 - 30, W, 60);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(msg, W / 2, H / 2 + 5);
+    }
+  }
+
+  function loop(ts) {
+    var dt = lastTime ? Math.min(2, (ts - lastTime) / 16.67) : 1;
+    lastTime = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function setPointerX(clientX) {
+    var rect = canvas.getBoundingClientRect();
+    var x = (clientX - rect.left) * (W / rect.width);
+    paddle.x = Math.max(0, Math.min(W - PADDLE_W, x - PADDLE_W / 2));
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') leftDown = true;
+    else if (k === 'arrowright' || k === 'd') rightDown = true;
+    else if (k === ' ') { if (state === 'playing') paused = !paused; else launch(); }
+    else if (k === 'r') reset();
+    else return;
+    e.preventDefault();
+  });
+  document.addEventListener('keyup', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') leftDown = false;
+    else if (k === 'arrowright' || k === 'd') rightDown = false;
+  });
+
+  canvas.addEventListener('touchstart', function (e) { setPointerX(e.touches[0].clientX); launch(); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('touchmove', function (e) { setPointerX(e.touches[0].clientX); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('mousemove', function (e) { setPointerX(e.clientX); });
+  canvas.addEventListener('click', launch);
+
+  document.getElementById('pauseBtn').addEventListener('click', function () { if (state === 'playing') paused = !paused; });
+  document.getElementById('resetBtn').addEventListener('click', reset);
+
+  reset();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

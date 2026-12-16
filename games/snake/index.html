@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Snake</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #111; color: #eee; font-family: Arial, Helvetica, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 10px; touch-action: none; user-select: none; }
+  h1 { font-size: 22px; margin: 6px 0; }
+  #info { font-size: 16px; margin-bottom: 6px; display: flex; gap: 16px; justify-content: center; }
+  canvas { background: #1d1d1d; border: 2px solid #444; border-radius: 6px; max-width: 100%; }
+  .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+  button { font-size: 18px; padding: 12px 18px; min-width: 110px; border: none; border-radius: 8px; background: #3a7bd5; color: #fff; cursor: pointer; }
+  button:active { transform: scale(0.97); }
+  a.back { color: #9cc3ff; font-size: 15px; margin-top: 12px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 64px); grid-gap: 6px; margin-top: 10px; }
+  .dpad button { min-width: 0; padding: 14px 0; font-size: 22px; }
+  .hint { font-size: 13px; color: #999; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Snake</h1>
+<div id="info"><span>Score: <b id="score">0</b></span><span>Best: <b id="best">0</b></span></div>
+<canvas id="game" width="300" height="300"></canvas>
+<div class="dpad">
+  <span></span><button data-dir="up">&#9650;</button><span></span>
+  <button data-dir="left">&#9664;</button><button id="pauseBtn">II</button><button data-dir="right">&#9654;</button>
+  <span></span><button data-dir="down">&#9660;</button><span></span>
+</div>
+<div class="row">
+  <button id="resetBtn">Naya Game</button>
+</div>
+<div class="hint">Keyboard: arrow keys / WASD, Space = pause, R = reset. Phone: swipe on the board or tap the arrows.</div>
+<a class="back" href="../../index.html">Sab games par wapas jaayein</a>
+
+<script>
+(function () {
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var COLS = 20, ROWS = 20, CELL = canvas.width / COLS;
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var best = parseInt(localStorage.getItem('snake-best') || '0', 10) || 0;
+  bestEl.textContent = best;
+
+  var snake, dir, nextDir, food, score, over, paused, timer;
+  var SPEED = 120;
+
+  function reset() {
+    snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+    dir = { x: 1, y: 0 };
+    nextDir = { x: 1, y: 0 };
+    score = 0;
+    over = false;
+    paused = false;
+    placeFood();
+    scoreEl.textContent = score;
+    clearInterval(timer);
+    timer = setInterval(tick, SPEED);
+    draw();
+  }
+
+  function placeFood() {
+    while (true) {
+      var f = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+      var onSnake = snake.some(function (s) { return s.x === f.x && s.y === f.y; });
+      if (!onSnake) { food = f; return; }
+    }
+  }
+
+  function setDir(name) {
+    if (over) return;
+    var d = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[name];
+    if (!d) return;
+    // Snake cannot reverse straight into itself
+    if (d.x === -dir.x && d.y === -dir.y) return;
+    nextDir = d;
+  }
+
+  function tick() {
+    if (paused || over) return;
+    dir = nextDir;
+    var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS) return endGame();
+    for (var i = 0; i < snake.length; i++) {
+      if (snake[i].x === head.x && snake[i].y === head.y) return endGame();
+    }
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score += 1;
+      scoreEl.textContent = score;
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        try { localStorage.setItem('snake-best', String(best)); } catch (e) {}
+      }
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    draw();
+  }
+
+  function endGame() {
+    over = true;
+    draw();
+  }
+
+  function draw() {
+    ctx.fillStyle = '#1d1d1d';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // food
+    ctx.fillStyle = '#ff5566';
+    ctx.fillRect(food.x * CELL + 2, food.y * CELL + 2, CELL - 4, CELL - 4);
+    // snake
+    snake.forEach(function (s, i) {
+      ctx.fillStyle = i === 0 ? '#7ee07e' : '#4cbf4c';
+      ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
+    });
+    if (over) {
+      overlay('Khatam! Dobara khelne ke liye tap karein ya R dabayein');
+    } else if (paused) {
+      overlay('Pause (Space ya II dabayein)');
+    }
+  }
+
+  function overlay(text) {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, canvas.height / 2 - 40, canvas.width, 80);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 15px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 5);
+  }
+
+  function togglePause() {
+    if (over) return;
+    paused = !paused;
+    draw();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'arrowup' || k === 'w') setDir('up');
+    else if (k === 'arrowdown' || k === 's') setDir('down');
+    else if (k === 'arrowleft' || k === 'a') setDir('left');
+    else if (k === 'arrowright' || k === 'd') setDir('right');
+    else if (k === ' ') togglePause();
+    else if (k === 'r') reset();
+    else return;
+    e.preventDefault();
+  });
+
+  // Swipe on board
+  var sx = 0, sy = 0;
+  canvas.addEventListener('touchstart', function (e) {
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    if (over) reset();
+    e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchend', function (e) {
+    var t = e.changedTouches[0];
+    var dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 20 && Math.abs(dy) < 20) { togglePause(); return; }
+    if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 'right' : 'left');
+    else setDir(dy > 0 ? 'down' : 'up');
+    e.preventDefault();
+  }, { passive: false });
+
+  document.querySelectorAll('[data-dir]').forEach(function (b) {
+    b.addEventListener('click', function () { setDir(b.getAttribute('data-dir')); });
+  });
+  document.getElementById('pauseBtn').addEventListener('click', togglePause);
+  document.getElementById('resetBtn').addEventListener('click', reset);
+
+  reset();
+})();
+</script>
+</body>
+</html>

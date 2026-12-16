@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Flappy Jumper</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #111; color: #eee; font-family: Arial, Helvetica, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 10px; touch-action: none; user-select: none; }
+  h1 { font-size: 22px; margin: 6px 0; }
+  #info { font-size: 16px; margin-bottom: 6px; display: flex; gap: 16px; justify-content: center; }
+  canvas { background: #70c5ce; border: 2px solid #444; border-radius: 6px; max-width: 100%; }
+  .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+  button { font-size: 18px; padding: 12px 18px; min-width: 110px; border: none; border-radius: 8px; background: #3a7bd5; color: #fff; cursor: pointer; }
+  button:active { transform: scale(0.97); }
+  a.back { color: #9cc3ff; font-size: 15px; margin-top: 12px; }
+  .hint { font-size: 13px; color: #999; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Flappy Jumper</h1>
+<div id="info"><span>Score: <b id="score">0</b></span><span>Best: <b id="best">0</b></span></div>
+<canvas id="game" width="320" height="480"></canvas>
+<div class="row">
+  <button id="pauseBtn">Pause</button>
+  <button id="resetBtn">Naya Game</button>
+</div>
+<div class="hint">Space, Up arrow ya W dabayein to udd jaayein. Phone par screen par tap karein. P = pause, R = reset.</div>
+<a class="back" href="../../index.html">Sab games par wapas jaayein</a>
+
+<script>
+(function () {
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var best = parseInt(localStorage.getItem('flappy-best') || '0', 10) || 0;
+  bestEl.textContent = best;
+
+  var BIRD_X = 70, BIRD_R = 12, GRAVITY = 0.42, FLAP = -7.2;
+  var PIPE_W = 52, GAP = 130, PIPE_SPEED = 2.4, PIPE_EVERY = 160;
+
+  var bird, pipes, score, state, paused, frame, lastTime;
+
+  function reset() {
+    bird = { y: H / 2, vy: 0 };
+    pipes = [];
+    score = 0;
+    frame = 0;
+    state = 'ready';
+    paused = false;
+    scoreEl.textContent = score;
+    draw();
+  }
+
+  function flap() {
+    if (state === 'over') { reset(); return; }
+    if (state === 'ready') state = 'playing';
+    if (state === 'playing' && !paused) bird.vy = FLAP;
+  }
+
+  function addPipe() {
+    var minTop = 40, maxTop = H - 120 - GAP;
+    var top = minTop + Math.random() * (maxTop - minTop);
+    pipes.push({ x: W, top: top, passed: false });
+  }
+
+  function update(dt) {
+    if (state !== 'playing' || paused) return;
+    frame += dt;
+    bird.vy += GRAVITY * dt;
+    bird.y += bird.vy * dt;
+
+    if (!pipes.length || pipes[pipes.length - 1].x < W - PIPE_EVERY) addPipe();
+
+    pipes.forEach(function (p) {
+      p.x -= PIPE_SPEED * dt;
+      if (!p.passed && p.x + PIPE_W < BIRD_X - BIRD_R) {
+        p.passed = true;
+        score += 1;
+        scoreEl.textContent = score;
+        if (score > best) {
+          best = score;
+          bestEl.textContent = best;
+          try { localStorage.setItem('flappy-best', String(best)); } catch (e) {}
+        }
+      }
+    });
+    pipes = pipes.filter(function (p) { return p.x + PIPE_W > -10; });
+
+    // collisions
+    if (bird.y + BIRD_R > H - 30 || bird.y - BIRD_R < 0) { state = 'over'; return; }
+    for (var i = 0; i < pipes.length; i++) {
+      var p = pipes[i];
+      var inX = BIRD_X + BIRD_R > p.x && BIRD_X - BIRD_R < p.x + PIPE_W;
+      if (inX && (bird.y - BIRD_R < p.top || bird.y + BIRD_R > p.top + GAP)) {
+        state = 'over';
+        return;
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#70c5ce';
+    ctx.fillRect(0, 0, W, H);
+    // pipes
+    ctx.fillStyle = '#4caf50';
+    pipes.forEach(function (p) {
+      ctx.fillRect(p.x, 0, PIPE_W, p.top);
+      ctx.fillRect(p.x, p.top + GAP, PIPE_W, H - (p.top + GAP));
+      ctx.fillStyle = '#388e3c';
+      ctx.fillRect(p.x - 3, p.top - 16, PIPE_W + 6, 16);
+      ctx.fillRect(p.x - 3, p.top + GAP, PIPE_W + 6, 16);
+      ctx.fillStyle = '#4caf50';
+    });
+    // ground
+    ctx.fillStyle = '#ded895';
+    ctx.fillRect(0, H - 30, W, 30);
+    // bird
+    ctx.beginPath();
+    ctx.arc(BIRD_X, bird.y, BIRD_R, 0, Math.PI * 2);
+    ctx.fillStyle = '#f7d046';
+    ctx.fill();
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(BIRD_X + 4, bird.y - 4, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#222';
+    ctx.fill();
+
+    var msg = null;
+    if (state === 'ready') msg = 'Space ya tap karke shuru karein';
+    if (state === 'over') msg = 'Gir gaye! Dobara ke liye tap karein';
+    if (paused) msg = 'Pause (P dabayein)';
+    if (msg) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, H / 2 - 30, W, 60);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(msg, W / 2, H / 2 + 5);
+    }
+  }
+
+  function loop(ts) {
+    var dt = lastTime ? Math.min(2, (ts - lastTime) / 16.67) : 1;
+    lastTime = ts;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function togglePause() {
+    if (state !== 'playing') return;
+    paused = !paused;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === ' ' || k === 'arrowup' || k === 'w') flap();
+    else if (k === 'p') togglePause();
+    else if (k === 'r') reset();
+    else return;
+    e.preventDefault();
+  });
+
+  canvas.addEventListener('touchstart', function (e) { flap(); e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('mousedown', flap);
+  document.getElementById('pauseBtn').addEventListener('click', togglePause);
+  document.getElementById('resetBtn').addEventListener('click', reset);
+
+  reset();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
