@@ -2,47 +2,99 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Memory Match, a simple browser game. Find all the pairs.">
 <title>Memory Match</title>
 <style>
+  :root { --accent: #f2b84b; --accent-ink: #2a1d02; --bg: #0b0912; --surface: #15121f; --surface-2: #1f1b2e; --ink: #f4eee8; --muted: #a79fb0; --line: #2b2538; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #111; color: #eee; font-family: Arial, Helvetica, sans-serif; }
-  body { display: flex; flex-direction: column; align-items: center; padding: 10px; user-select: none; }
-  h1 { font-size: 22px; margin: 6px 0; }
-  #info { font-size: 16px; margin-bottom: 8px; display: flex; gap: 16px; justify-content: center; }
-  #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 340px; }
-  .card { aspect-ratio: 1 / 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; cursor: pointer; background: #2c3e50; color: transparent; border: 2px solid #34495e; transition: transform 0.15s; }
-  .card.open { background: #ecf0f1; color: #222; }
-  .card.matched { background: #27ae60; color: #fff; cursor: default; }
-  .card:active { transform: scale(0.96); }
-  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
-  button { font-size: 18px; padding: 12px 18px; min-width: 110px; border: none; border-radius: 8px; background: #3a7bd5; color: #fff; cursor: pointer; }
-  button:active { transform: scale(0.97); }
-  a.back { color: #9cc3ff; font-size: 15px; margin-top: 12px; }
-  .hint { font-size: 13px; color: #999; margin-top: 8px; text-align: center; }
-  #msg { font-size: 17px; min-height: 24px; margin-top: 8px; color: #ffd966; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; display: flex; justify-content: center; padding: 16px; }
+  .wrap { width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { margin: 0; font-size: 1.5rem; line-height: 1.1; }
+  .back { color: var(--muted); font-size: .875rem; text-decoration: none; white-space: nowrap; }
+  .back:hover, .back:focus-visible { color: var(--ink); }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat { min-width: 0; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .stat small { display: block; color: var(--muted); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+  .stat b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .stage { position: relative; }
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .card { aspect-ratio: 1 / 1; min-width: 0; padding: 0; border-radius: 10px; border: 2px solid var(--line); background: var(--surface-2); color: transparent; font-family: inherit; font-size: clamp(1.2rem, 6vw, 1.8rem); font-weight: 700; cursor: pointer; transition: transform .15s ease, background .15s ease; }
+  .card:hover:not(:disabled) { border-color: var(--accent); }
+  .card:active:not(:disabled) { transform: scale(.96); }
+  .card.open { background: var(--ink); color: #1b1526; border-color: var(--ink); }
+  .card.matched { background: #2f8f5b; border-color: #3fb176; color: #f4fff8; cursor: default; }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card:disabled { cursor: default; }
+  .msg { min-height: 1.4em; margin: 0; color: var(--accent); font-size: .95rem; text-align: center; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; background: rgba(8, 6, 14, .85); border-radius: 12px; }
+  .overlay[hidden] { display: none; }
+  .overlay h2 { margin: 0; font-size: 1.4rem; }
+  .overlay p { margin: 0; max-width: 34ch; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .overlay .result { color: var(--ink); font-size: 1.05rem; }
+  .btn { min-height: 44px; min-width: 120px; padding: 0 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .help { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.5; text-align: center; }
 </style>
 </head>
 <body>
-<h1>Memory Match</h1>
-<div id="info"><span>Moves: <b id="moves">0</b></span><span>Jode: <b id="pairs">0</b> / 8</span></div>
-<div id="board"></div>
-<div id="msg"></div>
-<div class="row">
-  <button id="resetBtn">Naya Game</button>
-</div>
-<div class="hint">Do cards ek saath khol kar same letter wale jodein. Keyboard: mouse se click karein. Phone par bas tap karein.</div>
-<a class="back" href="../../index.html">Sab games par wapas jaayein</a>
+<main class="wrap">
+  <header class="top">
+    <h1>Memory Match</h1>
+    <a class="back" href="../../index.html">All games</a>
+  </header>
+
+  <section class="stats" aria-label="Progress">
+    <div class="stat"><small>Moves</small><b id="moves">0</b></div>
+    <div class="stat"><small>Pairs</small><b id="pairs">0 / 8</b></div>
+  </section>
+
+  <div class="stage">
+    <div id="board" class="board" role="grid" aria-label="Memory cards"></div>
+
+    <div id="pauseScreen" class="overlay" hidden>
+      <h2>Paused</h2>
+      <p>Esc ya P dabayein, ya neeche Resume dabayein.</p>
+      <button id="resumeBtn" class="btn primary" type="button">Resume</button>
+    </div>
+
+    <div id="winScreen" class="overlay" hidden>
+      <h2>You won</h2>
+      <p id="winResult" class="result"></p>
+      <button id="againBtn" class="btn primary" type="button">Play again</button>
+    </div>
+  </div>
+
+  <p id="msg" class="msg" aria-live="polite"></p>
+
+  <div class="controls">
+    <button id="pauseBtn" class="btn" type="button">Pause</button>
+    <button id="restartBtn" class="btn" type="button">Restart</button>
+  </div>
+
+  <p class="help">Do cards khol kar same letter wale jodein. Mouse ya tap se khelein. Keyboard: arrow keys se card chunein, Enter ya Space se khol dein. Esc ya P = pause. R = naya game.</p>
+</main>
 
 <script>
 (function () {
+  'use strict';
+  var LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  var COLS = 4, MISMATCH_MS = 800;
+
   var boardEl = document.getElementById('board');
   var movesEl = document.getElementById('moves');
   var pairsEl = document.getElementById('pairs');
   var msgEl = document.getElementById('msg');
-  var LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  var pauseBtn = document.getElementById('pauseBtn');
+  var pauseScreen = document.getElementById('pauseScreen');
+  var winScreen = document.getElementById('winScreen');
+  var winResult = document.getElementById('winResult');
 
-  var cards, first, lock, moves, matched, gen = 0;
+  var cards, els, first, lock, moves, matched, state, mismatch;
 
   function shuffle(arr) {
     for (var i = arr.length - 1; i > 0; i--) {
@@ -52,33 +104,57 @@
     return arr;
   }
 
-  function reset() {
-    var deck = shuffle(LETTERS.concat(LETTERS));
-    cards = deck.map(function (letter, idx) { return { id: idx, letter: letter, open: false, matched: false }; });
-    gen += 1;
-    first = null; lock = false; moves = 0; matched = 0;
-    movesEl.textContent = 0;
-    pairsEl.textContent = 0;
-    msgEl.textContent = '';
-    render();
+  function show(el, on) { el.hidden = !on; }
+
+  function clearMismatch() {
+    if (mismatch && mismatch.timer) clearTimeout(mismatch.timer);
+    mismatch = null;
+    lock = false;
   }
 
-  function render() {
+  function buildBoard() {
     boardEl.innerHTML = '';
-    cards.forEach(function (c) {
-      var d = document.createElement('div');
-      d.className = 'card' + (c.matched ? ' matched' : c.open ? ' open' : '');
-      d.textContent = c.open || c.matched ? c.letter : '?';
-      d.setAttribute('role', 'button');
-      d.setAttribute('aria-label', 'card ' + (c.id + 1));
-      d.addEventListener('click', function () { flip(c.id); });
-      boardEl.appendChild(d);
+    els = cards.map(function (c, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'card';
+      btn.setAttribute('data-idx', String(idx));
+      btn.addEventListener('click', function () { flip(idx); });
+      boardEl.appendChild(btn);
+      return btn;
     });
   }
 
-  function flip(id) {
-    var c = cards[id];
-    if (lock || c.open || c.matched) return;
+  function render() {
+    cards.forEach(function (c, idx) {
+      var btn = els[idx];
+      var face = c.matched || c.open;
+      btn.className = 'card' + (c.matched ? ' matched' : c.open ? ' open' : '');
+      btn.textContent = face ? c.letter : '';
+      btn.disabled = state !== 'playing';
+      btn.setAttribute('aria-label', face ? 'Card ' + (idx + 1) + ', ' + c.letter : 'Card ' + (idx + 1) + ', hidden');
+    });
+    movesEl.textContent = moves;
+    pairsEl.textContent = matched + ' / ' + LETTERS.length;
+    pauseBtn.textContent = state === 'paused' ? 'Resume' : 'Pause';
+    pauseBtn.disabled = state === 'won';
+    show(pauseScreen, state === 'paused');
+    show(winScreen, state === 'won');
+  }
+
+  function reset() {
+    clearMismatch();
+    var deck = shuffle(LETTERS.concat(LETTERS));
+    cards = deck.map(function (letter, idx) { return { id: idx, letter: letter, open: false, matched: false }; });
+    first = null; moves = 0; matched = 0; state = 'playing';
+    msgEl.textContent = '';
+    buildBoard();
+    render();
+  }
+
+  function flip(idx) {
+    var c = cards[idx];
+    if (state !== 'playing' || lock || c.open || c.matched) return;
     c.open = true;
     if (first === null) {
       first = c;
@@ -86,32 +162,88 @@
       return;
     }
     moves += 1;
-    movesEl.textContent = moves;
     var second = c;
-    render();
     if (first.letter === second.letter) {
       first.matched = true; second.matched = true;
       matched += 1;
-      pairsEl.textContent = matched;
       first = null;
-      render();
       if (matched === LETTERS.length) {
-        msgEl.textContent = 'Shabash! ' + moves + ' moves mein sab jode mil gaye.';
+        state = 'won';
+        winResult.textContent = 'Moves: ' + moves;
+        msgEl.textContent = '';
       }
+      render();
     } else {
       lock = true;
-      var myGen = gen;
-      setTimeout(function () {
-        if (myGen !== gen) return;
-        first.open = false; second.open = false;
-        first = null; lock = false;
-        render();
-      }, 800);
+      mismatch = { a: first, b: second, left: MISMATCH_MS, timer: null, startedAt: 0 };
+      first = null;
+      render();
+      scheduleHide();
     }
   }
 
-  document.getElementById('resetBtn').addEventListener('click', reset);
-  document.addEventListener('keydown', function (e) { if (e.key.toLowerCase() === 'r') reset(); });
+  function scheduleHide() {
+    if (!mismatch || mismatch.timer) return;
+    mismatch.startedAt = Date.now();
+    mismatch.timer = setTimeout(hideMismatch, mismatch.left);
+  }
+
+  function hideMismatch() {
+    if (!mismatch) return;
+    mismatch.a.open = false;
+    mismatch.b.open = false;
+    mismatch = null;
+    lock = false;
+    render();
+  }
+
+  function pause() {
+    if (state !== 'playing') return;
+    state = 'paused';
+    if (mismatch && mismatch.timer) {
+      clearTimeout(mismatch.timer);
+      mismatch.timer = null;
+      mismatch.left = Math.max(0, mismatch.left - (Date.now() - mismatch.startedAt));
+    }
+    render();
+  }
+
+  function resume() {
+    if (state !== 'paused') return;
+    state = 'playing';
+    scheduleHide();
+    render();
+  }
+
+  function togglePause() {
+    if (state === 'paused') resume();
+    else pause();
+  }
+
+  function moveFocus(idx, key) {
+    var row = Math.floor(idx / COLS), col = idx % COLS;
+    if (key === 'arrowleft') col = Math.max(0, col - 1);
+    else if (key === 'arrowright') col = Math.min(COLS - 1, col + 1);
+    else if (key === 'arrowup') row = Math.max(0, row - 1);
+    else if (key === 'arrowdown') row = Math.min(COLS - 1, row + 1);
+    els[row * COLS + col].focus();
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    var idx = e.target && e.target.getAttribute ? e.target.getAttribute('data-idx') : null;
+    if (k === 'escape' || k === 'p') { e.preventDefault(); togglePause(); }
+    else if (k === 'r') { e.preventDefault(); reset(); }
+    else if (idx !== null && /^arrow/.test(k)) { e.preventDefault(); moveFocus(parseInt(idx, 10), k); }
+  });
+
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+
+  pauseBtn.addEventListener('click', togglePause);
+  document.getElementById('resumeBtn').addEventListener('click', resume);
+  document.getElementById('restartBtn').addEventListener('click', reset);
+  document.getElementById('againBtn').addEventListener('click', reset);
+
   reset();
 })();
 </script>

@@ -2,46 +2,115 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Breakout, a simple browser game. Break all the bricks with the paddle.">
 <title>Breakout</title>
 <style>
+  :root { --accent: #5ab0ff; --accent-ink: #04172b; --bg: #0b0912; --surface: #15121f; --surface-2: #1f1b2e; --ink: #f4eee8; --muted: #a79fb0; --line: #2b2538; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #111; color: #eee; font-family: Arial, Helvetica, sans-serif; }
-  body { display: flex; flex-direction: column; align-items: center; padding: 10px; touch-action: none; user-select: none; }
-  h1 { font-size: 22px; margin: 6px 0; }
-  #info { font-size: 16px; margin-bottom: 6px; display: flex; gap: 16px; justify-content: center; }
-  canvas { background: #1a1a2e; border: 2px solid #444; border-radius: 6px; max-width: 100%; }
-  .row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
-  button { font-size: 18px; padding: 12px 18px; min-width: 110px; border: none; border-radius: 8px; background: #3a7bd5; color: #fff; cursor: pointer; }
-  button:active { transform: scale(0.97); }
-  a.back { color: #9cc3ff; font-size: 15px; margin-top: 12px; }
-  .hint { font-size: 13px; color: #999; margin-top: 8px; text-align: center; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; display: flex; justify-content: center; padding: 16px; }
+  .wrap { width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { margin: 0; font-size: 1.5rem; line-height: 1.1; }
+  .back { color: var(--muted); font-size: .875rem; text-decoration: none; white-space: nowrap; }
+  .back:hover, .back:focus-visible { color: var(--ink); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+  .stat { min-width: 0; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .stat small { display: block; color: var(--muted); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+  .stat b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .stage { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #1a1a2e; }
+  canvas { display: block; width: 100%; height: auto; touch-action: none; user-select: none; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; background: rgba(8, 6, 14, .85); }
+  .overlay[hidden] { display: none; }
+  .overlay h2 { margin: 0; font-size: 1.4rem; }
+  .overlay p { margin: 0; max-width: 34ch; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+  .overlay .result { color: var(--ink); font-size: 1.05rem; }
+  .btn { min-height: 44px; min-width: 120px; padding: 0 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .help { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.5; text-align: center; }
 </style>
 </head>
 <body>
-<h1>Breakout</h1>
-<div id="info"><span>Score: <b id="score">0</b></span><span>Jaan: <b id="lives">3</b></span></div>
-<canvas id="game" width="320" height="420"></canvas>
-<div class="row">
-  <button id="pauseBtn">Pause</button>
-  <button id="resetBtn">Naya Game</button>
-</div>
-<div class="hint">Keyboard: left/right arrow ya A/D, Space = pause, R = reset. Phone: apni ungli se bottom bar ko idhar-udhar khiskayein.</div>
-<a class="back" href="../../index.html">Sab games par wapas jaayein</a>
+<main class="wrap">
+  <header class="top">
+    <h1>Breakout</h1>
+    <a class="back" href="../../index.html">All games</a>
+  </header>
+
+  <section class="stats" aria-label="Score and lives">
+    <div class="stat"><small>Score</small><b id="score">0</b></div>
+    <div class="stat"><small>Lives</small><b id="lives">3</b></div>
+  </section>
+
+  <div class="stage">
+    <canvas id="game" width="320" height="420" role="img" aria-label="Breakout board"></canvas>
+
+    <div id="startScreen" class="overlay">
+      <h2>Breakout</h2>
+      <p>Paddle se ball ko uchhal kar saare bricks todein. Ball neeche gir jaye to ek jaan kam hoti hai.</p>
+      <p>Left aur right arrow keys (ya A aur D) se paddle chalayein. Phone par board par ungli rakh kar khiskayein.</p>
+      <button id="startBtn" class="btn primary" type="button">Start</button>
+    </div>
+
+    <div id="pauseScreen" class="overlay" hidden>
+      <h2>Paused</h2>
+      <p>Esc ya P dabayein, ya neeche Resume dabayein.</p>
+      <button id="resumeBtn" class="btn primary" type="button">Resume</button>
+    </div>
+
+    <div id="endScreen" class="overlay" hidden>
+      <h2 id="endTitle">Game over</h2>
+      <p id="endResult" class="result"></p>
+      <button id="againBtn" class="btn primary" type="button">Play again</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="pauseBtn" class="btn" type="button" disabled>Pause</button>
+    <button id="restartBtn" class="btn" type="button">Restart</button>
+  </div>
+
+  <p class="help">Keyboard: left/right arrow ya A/D. Space = ball chhodein. Esc ya P = pause. R = naya game. Phone: board par ungli rakhein, ball chhodne ke liye tap karein.</p>
+</main>
 
 <script>
 (function () {
+  'use strict';
+  var BEST_KEY = 'breakout-best';
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
   var W = canvas.width, H = canvas.height;
-  var scoreEl = document.getElementById('score');
-  var livesEl = document.getElementById('lives');
 
-  var PADDLE_W = 70, PADDLE_H = 12, BALL_R = 6;
+  var PADDLE_W = 70, PADDLE_H = 12, BALL_R = 6, PADDLE_SPEED = 6;
   var COLS = 8, ROWS = 5, BRICK_W = 36, BRICK_H = 16, BRICK_GAP = 4, BRICK_TOP = 50;
   var COLORS = ['#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#3498db'];
+  var LIVES = 3;
 
-  var paddle, ball, bricks, score, lives, state, paused, leftDown, rightDown, lastTime;
+  var scoreEl = document.getElementById('score');
+  var livesEl = document.getElementById('lives');
+  var pauseBtn = document.getElementById('pauseBtn');
+  var startScreen = document.getElementById('startScreen');
+  var pauseScreen = document.getElementById('pauseScreen');
+  var endScreen = document.getElementById('endScreen');
+  var endTitle = document.getElementById('endTitle');
+  var endResult = document.getElementById('endResult');
+
+  // intro: first screen. serve: ball waits on the paddle. playing, paused, over, won.
+  var paddle, ball, bricks, score, lives, state, leftDown, rightDown, lastTime, best;
+
+  function readBest() {
+    try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; }
+  }
+
+  function writeBest() {
+    try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage blocked: best lasts this visit */ }
+  }
+
+  function show(el, on) { el.hidden = !on; }
 
   function brickOffsetX() { return (W - (COLS * (BRICK_W + BRICK_GAP) - BRICK_GAP)) / 2; }
 
@@ -55,34 +124,71 @@
     }
   }
 
-  function resetBall() {
+  function serveBall() {
     ball = { x: paddle.x + PADDLE_W / 2, y: H - 60, dx: 2.6 * (Math.random() < 0.5 ? -1 : 1), dy: -3.2 };
-    state = 'ready';
+  }
+
+  function setScreens() {
+    show(startScreen, state === 'intro');
+    show(pauseScreen, state === 'paused');
+    show(endScreen, state === 'over' || state === 'won');
+    pauseBtn.disabled = state === 'intro' || state === 'over' || state === 'won';
+    pauseBtn.textContent = state === 'paused' ? 'Resume' : 'Pause';
   }
 
   function reset() {
     paddle = { x: (W - PADDLE_W) / 2, y: H - 36 };
-    score = 0; lives = 3; paused = false; leftDown = false; rightDown = false;
+    score = 0; lives = LIVES; leftDown = false; rightDown = false;
     buildBricks();
-    resetBall();
+    serveBall();
+    state = 'serve';
     scoreEl.textContent = score;
     livesEl.textContent = lives;
+    setScreens();
     draw();
   }
 
   function launch() {
-    if (state === 'ready') state = 'playing';
+    if (state === 'intro' || state === 'serve') { state = 'playing'; setScreens(); }
     else if (state === 'over' || state === 'won') reset();
   }
 
+  var stateBeforePause = 'playing';
+
+  function pause() {
+    if (state !== 'playing' && state !== 'serve') return;
+    stateBeforePause = state;
+    state = 'paused';
+    leftDown = false; rightDown = false;
+    setScreens();
+  }
+
+  function resume() {
+    if (state !== 'paused') return;
+    state = stateBeforePause;
+    setScreens();
+  }
+
+  function togglePause() {
+    if (state === 'paused') resume();
+    else pause();
+  }
+
+  function finish(nextState, title, text) {
+    state = nextState;
+    endTitle.textContent = title;
+    endResult.textContent = text;
+    setScreens();
+  }
+
   function update(dt) {
-    if (paused || state !== 'playing') return;
-    var speed = 1;
-    if (leftDown) paddle.x -= 6 * speed * dt;
-    if (rightDown) paddle.x += 6 * speed * dt;
+    if (state !== 'playing' && state !== 'serve') return;
+    if (leftDown) paddle.x -= PADDLE_SPEED * dt;
+    if (rightDown) paddle.x += PADDLE_SPEED * dt;
     paddle.x = Math.max(0, Math.min(W - PADDLE_W, paddle.x));
 
-    if (state === 'ready') { ball.x = paddle.x + PADDLE_W / 2; return; }
+    if (state === 'serve') { ball.x = paddle.x + PADDLE_W / 2; return; }
+
     ball.x += ball.dx * dt;
     ball.y += ball.dy * dt;
 
@@ -90,7 +196,6 @@
     if (ball.x + BALL_R > W) { ball.x = W - BALL_R; ball.dx = -Math.abs(ball.dx); }
     if (ball.y - BALL_R < 0) { ball.y = BALL_R; ball.dy = Math.abs(ball.dy); }
 
-    // paddle
     if (ball.dy > 0 && ball.y + BALL_R >= paddle.y && ball.y + BALL_R <= paddle.y + PADDLE_H + 6 &&
         ball.x >= paddle.x - BALL_R && ball.x <= paddle.x + PADDLE_W + BALL_R) {
       var hit = (ball.x - (paddle.x + PADDLE_W / 2)) / (PADDLE_W / 2);
@@ -99,7 +204,6 @@
       ball.y = paddle.y - BALL_R;
     }
 
-    // bricks
     for (var i = 0; i < bricks.length; i++) {
       var b = bricks[i];
       if (!b.alive) continue;
@@ -108,25 +212,36 @@
         b.alive = false;
         score += 10;
         scoreEl.textContent = score;
-        // decide bounce side
         var overlapLeft = (ball.x + BALL_R) - b.x;
         var overlapRight = (b.x + BRICK_W) - (ball.x - BALL_R);
         var overlapTop = (ball.y + BALL_R) - b.y;
         var overlapBottom = (b.y + BRICK_H) - (ball.y - BALL_R);
-        var minX = Math.min(overlapLeft, overlapRight), minY = Math.min(overlapTop, overlapBottom);
-        if (minX < minY) ball.dx = -ball.dx; else ball.dy = -ball.dy;
+        if (Math.min(overlapLeft, overlapRight) < Math.min(overlapTop, overlapBottom)) ball.dx = -ball.dx;
+        else ball.dy = -ball.dy;
         break;
       }
     }
 
-    if (bricks.every(function (b) { return !b.alive; })) { state = 'won'; return; }
+    if (score > best) {
+      best = score;
+      writeBest();
+    }
 
-    // missed the ball
+    if (bricks.every(function (br) { return !br.alive; })) {
+      finish('won', 'You won', 'Score: ' + score + '  |  Best: ' + best);
+      return;
+    }
+
     if (ball.y - BALL_R > H) {
       lives -= 1;
       livesEl.textContent = lives;
-      if (lives <= 0) { state = 'over'; }
-      else resetBall();
+      if (lives <= 0) {
+        finish('over', 'Game over', 'Score: ' + score + '  |  Best: ' + best);
+      } else {
+        serveBall();
+        state = 'serve';
+        setScreens();
+      }
     }
   }
 
@@ -144,20 +259,6 @@
     ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
     ctx.fillStyle = '#fff';
     ctx.fill();
-
-    var msg = null;
-    if (state === 'ready') msg = 'Tap karein ya Space dabayein shuru karne ke liye';
-    if (state === 'over') msg = 'Khel khatam! Dobara ke liye tap karein';
-    if (state === 'won') msg = 'Shabash! Sab bricks tod diye. Dobara ke liye tap karein';
-    if (paused) msg = 'Pause (Space dabayein)';
-    if (msg) {
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillRect(0, H / 2 - 30, W, 60);
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 14px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText(msg, W / 2, H / 2 + 5);
-    }
   }
 
   function loop(ts) {
@@ -169,6 +270,7 @@
   }
 
   function setPointerX(clientX) {
+    if (state !== 'playing' && state !== 'serve') return;
     var rect = canvas.getBoundingClientRect();
     var x = (clientX - rect.left) * (W / rect.width);
     paddle.x = Math.max(0, Math.min(W - PADDLE_W, x - PADDLE_W / 2));
@@ -178,7 +280,8 @@
     var k = e.key.toLowerCase();
     if (k === 'arrowleft' || k === 'a') leftDown = true;
     else if (k === 'arrowright' || k === 'd') rightDown = true;
-    else if (k === ' ') { if (state === 'playing') paused = !paused; else launch(); }
+    else if (k === ' ') launch();
+    else if (k === 'escape' || k === 'p') togglePause();
     else if (k === 'r') reset();
     else return;
     e.preventDefault();
@@ -189,15 +292,23 @@
     else if (k === 'arrowright' || k === 'd') rightDown = false;
   });
 
-  canvas.addEventListener('touchstart', function (e) { setPointerX(e.touches[0].clientX); launch(); e.preventDefault(); }, { passive: false });
-  canvas.addEventListener('touchmove', function (e) { setPointerX(e.touches[0].clientX); e.preventDefault(); }, { passive: false });
-  canvas.addEventListener('mousemove', function (e) { setPointerX(e.clientX); });
-  canvas.addEventListener('click', launch);
+  canvas.addEventListener('pointerdown', function (e) {
+    setPointerX(e.clientX);
+    if (state === 'serve' || state === 'intro') launch();
+  });
+  canvas.addEventListener('pointermove', function (e) { setPointerX(e.clientX); });
 
-  document.getElementById('pauseBtn').addEventListener('click', function () { if (state === 'playing') paused = !paused; });
-  document.getElementById('resetBtn').addEventListener('click', reset);
+  pauseBtn.addEventListener('click', togglePause);
+  document.getElementById('restartBtn').addEventListener('click', reset);
+  document.getElementById('startBtn').addEventListener('click', launch);
+  document.getElementById('resumeBtn').addEventListener('click', resume);
+  document.getElementById('againBtn').addEventListener('click', reset);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
 
+  best = readBest();
   reset();
+  state = 'intro';
+  setScreens();
   requestAnimationFrame(loop);
 })();
 </script>

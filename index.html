@@ -1,51 +1,72 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Five small browser games. Play on phone or desktop.">
 <title>HTML5 Games</title>
 <style>
+  :root { --accent: #7ee07e; --bg: #0b0912; --surface: #15121f; --surface-2: #1f1b2e; --ink: #f4eee8; --muted: #a79fb0; --line: #2b2538; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #f4f6f8; color: #222; font-family: Arial, Helvetica, sans-serif; }
-  body { padding: 16px; max-width: 560px; margin: 0 auto; }
-  h1 { font-size: 24px; margin: 8px 0 4px; }
-  p.sub { margin: 0 0 16px; color: #555; font-size: 15px; }
-  .card { display: block; background: #fff; border: 1px solid #d5dbe1; border-radius: 12px; padding: 18px 16px; margin-bottom: 12px; text-decoration: none; color: #222; min-height: 84px; }
-  .card:active { background: #eef3f8; }
-  .card h2 { font-size: 20px; margin: 0 0 4px; color: #1f4e8c; }
-  .card span { font-size: 14px; color: #555; }
-  footer { font-size: 13px; color: #777; margin-top: 18px; text-align: center; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .wrap { width: min(100%, 960px); margin: 0 auto; padding: 32px 16px; flex: 1; display: flex; flex-direction: column; gap: 24px; }
+  header h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.1; }
+  header p { margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; gap: 8px; min-height: 150px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-decoration: none; transition: border-color .15s ease, transform .15s ease, background .15s ease; }
+  .card:hover, .card:focus-visible { border-color: var(--accent); background: var(--surface-2); transform: translateY(-2px); outline: none; }
+  .card .tag { align-self: flex-start; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+  .card h2 { margin: 4px 0 0; font-size: 1.15rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+  .card .go { margin-top: auto; padding-top: 6px; color: var(--accent); font-size: .875rem; font-weight: 600; }
+  footer { padding: 16px; color: var(--muted); font-size: .82rem; line-height: 1.5; text-align: center; border-top: 1px solid var(--line); }
+  footer p { margin: 0; }
 </style>
 </head>
 <body>
-<h1>HTML5 Games</h1>
-<p class="sub">Ek hi jagah par kuch chhote games. Kisi bhi game ko tap karein.</p>
+<main class="wrap">
+  <header>
+    <h1>HTML5 Games</h1>
+    <p>Paanch chhote games. Phone aur computer dono par khelein. Har game ka apna page hai jahan how to play diya gaya hai.</p>
+  </header>
 
-<a class="card" href="games/snake/index.html">
-  <h2>Snake</h2>
-  <span>Saamp ko khana khilayein aur lamba karein. Swipe ya arrow keys.</span>
-</a>
+  <nav class="grid" aria-label="Games">
+    <a class="card" href="games/snake/index.html">
+      <span class="tag">Arcade</span>
+      <h2>Snake</h2>
+      <p>Khana khilayein, lamba hote jayein. Deewar aur apni body se bachein.</p>
+      <span class="go">Khelein</span>
+    </a>
+    <a class="card" href="games/breakout/index.html">
+      <span class="tag">Arcade</span>
+      <h2>Breakout</h2>
+      <p>Paddle se ball uchhal kar saare bricks todein.</p>
+      <span class="go">Khelein</span>
+    </a>
+    <a class="card" href="games/memory-match/index.html">
+      <span class="tag">Puzzle</span>
+      <h2>Memory Match</h2>
+      <p>Cards khol kar same letter wale jore dhoondein.</p>
+      <span class="go">Khelein</span>
+    </a>
+    <a class="card" href="games/flappy-jumper/index.html">
+      <span class="tag">Arcade</span>
+      <h2>Flappy Jumper</h2>
+      <p>Bird ko pipes ke beech se udaate hue aage badhayein.</p>
+      <span class="go">Khelein</span>
+    </a>
+    <a class="card" href="games/mirror-world/index.html">
+      <span class="tag">Adventure</span>
+      <h2>Mirror World</h2>
+      <p>Neeli aur laal duniya ke beech portal se khelein, aur duplicate ki chaal dekhein.</p>
+      <span class="go">Khelein</span>
+    </a>
+  </nav>
+</main>
 
-<a class="card" href="games/breakout/index.html">
-  <h2>Breakout</h2>
-  <span>Ball se saari bricks todein. Paddle ko ungli ya mouse se hilayein.</span>
-</a>
-
-<a class="card" href="games/memory-match/index.html">
-  <h2>Memory Match</h2>
-  <span>Cards palat kar same letter wale jode dhoondhein.</span>
-</a>
-
-<a class="card" href="games/flappy-jumper/index.html">
-  <h2>Flappy Jumper</h2>
-  <span>Chidiya ko pipes ke beech se udayein. Tap karke udaayein.</span>
-</a>
-
-<a class="card" href="games/mirror-world/index.html">
-  <h2>Mirror World</h2>
-  <span>Do duniyaon ke beech chalkar paheli suljhayein.</span>
-</a>
-
-<footer>Personal project. Koi login nahi, koi data bahar nahi jaata.</footer>
+<footer>
+  <p>Personal project. Koi login nahi. Scores sirf is browser mein save hote hain. Mirror World online hone par Google Font load karta hai.</p>
+</footer>
 </body>
 </html>
